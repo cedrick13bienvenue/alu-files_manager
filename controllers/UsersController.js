@@ -1,5 +1,6 @@
 import sha1 from 'sha1';
 import dbClient from '../utils/db';
+import getUserFromToken from '../utils/auth';
 
 class UsersController {
   static async postNew(req, res) {
@@ -22,6 +23,15 @@ class UsersController {
 
     const result = await users.insertOne({ email, password: sha1(password) });
     res.status(201).json({ id: result.insertedId, email });
+  }
+
+  static async getMe(req, res) {
+    const user = await getUserFromToken(req);
+    if (!user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    res.status(200).json({ id: user._id, email: user.email });
   }
 }
 
