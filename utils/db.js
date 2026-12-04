@@ -1,4 +1,12 @@
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
+
+export const toObjectId = (id) => {
+  const value = id ? String(id) : '';
+  if (!ObjectId.isValid(value) || String(new ObjectId(value)) !== value) {
+    return null;
+  }
+  return new ObjectId(value);
+};
 
 class DBClient {
   constructor() {
