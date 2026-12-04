@@ -2,11 +2,15 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import mime from 'mime-types';
+import Queue from 'bull';
 import dbClient, { toObjectId } from '../utils/db';
 import getUserFromToken from '../utils/auth';
 
 const ACCEPTED_TYPES = ['folder', 'file', 'image'];
 const PAGE_SIZE = 20;
+const THUMBNAIL_SIZES = ['500', '250', '100'];
+
+const fileQueue = new Queue('fileQueue');
 
 const isRoot = (parentId) => parentId === 0 || parentId === '0';
 
@@ -104,6 +108,10 @@ class FilesController {
 
     const result = await dbClient.filesCollection().insertOne(newFile);
 
+    if (type === 'image') {
+      fileQueue.add({ userId: user._id.toString(), fileId: result.insertedId.toString() });
+    }
+
     res.status(201).json(formatFile({ ...newFile, _id: result.insertedId }));
   }
 
@@ -186,9 +194,12 @@ class FilesController {
       return;
     }
 
+    const { size } = req.query;
+    const filePath = THUMBNAIL_SIZES.includes(size) ? `${file.localPath}_${size}` : file.localPath;
+
     let content;
     try {
-      content = await fs.readFile(file.localPath);
+      content = await fs.readFile(filePath);
     } catch (err) {
       res.status(404).json({ error: 'Not found' });
       return;
