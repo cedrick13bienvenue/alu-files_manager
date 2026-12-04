@@ -5,6 +5,7 @@ import dbClient, { toObjectId } from '../utils/db';
 import getUserFromToken from '../utils/auth';
 
 const ACCEPTED_TYPES = ['folder', 'file', 'image'];
+const PAGE_SIZE = 20;
 
 const isRoot = (parentId) => parentId === 0 || parentId === '0';
 
@@ -102,6 +103,40 @@ class FilesController {
     }
 
     res.status(200).json(formatFile(file));
+  }
+
+  static async getIndex(req, res) {
+    const user = await getUserFromToken(req);
+    if (!user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const { parentId, page } = req.query;
+    const pageNumber = Math.max(Number.parseInt(page, 10) || 0, 0);
+    const match = { userId: user._id };
+
+    if (parentId !== undefined) {
+      if (isRoot(parentId)) {
+        match.parentId = { $in: [0, '0'] };
+      } else {
+        const parentObjectId = toObjectId(parentId);
+        if (!parentObjectId) {
+          res.status(200).json([]);
+          return;
+        }
+        match.parentId = parentObjectId;
+      }
+    }
+
+    const files = await dbClient.filesCollection().aggregate([
+      { $match: match },
+      { $sort: { _id: 1 } },
+      { $skip: pageNumber * PAGE_SIZE },
+      { $limit: PAGE_SIZE },
+    ]).toArray();
+
+    res.status(200).json(files.map(formatFile));
   }
 }
 
