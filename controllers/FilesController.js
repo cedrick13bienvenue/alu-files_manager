@@ -17,6 +17,14 @@ const formatFile = (file) => ({
   parentId: isRoot(file.parentId) ? 0 : file.parentId,
 });
 
+const findUserFile = async (user, id) => {
+  const fileId = toObjectId(id);
+  if (!fileId) {
+    return null;
+  }
+  return dbClient.filesCollection().findOne({ _id: fileId, userId: user._id });
+};
+
 class FilesController {
   static async postUpload(req, res) {
     const user = await getUserFromToken(req);
@@ -78,6 +86,22 @@ class FilesController {
     const result = await dbClient.filesCollection().insertOne(newFile);
 
     res.status(201).json(formatFile({ ...newFile, _id: result.insertedId }));
+  }
+
+  static async getShow(req, res) {
+    const user = await getUserFromToken(req);
+    if (!user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const file = await findUserFile(user, req.params.id);
+    if (!file) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+
+    res.status(200).json(formatFile(file));
   }
 }
 
