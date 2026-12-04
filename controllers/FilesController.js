@@ -26,6 +26,23 @@ const findUserFile = async (user, id) => {
   return dbClient.filesCollection().findOne({ _id: fileId, userId: user._id });
 };
 
+const setPublic = async (req, res, isPublic) => {
+  const user = await getUserFromToken(req);
+  if (!user) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  const file = await findUserFile(user, req.params.id);
+  if (!file) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
+
+  await dbClient.filesCollection().updateOne({ _id: file._id }, { $set: { isPublic } });
+  res.status(200).json(formatFile({ ...file, isPublic }));
+};
+
 class FilesController {
   static async postUpload(req, res) {
     const user = await getUserFromToken(req);
@@ -137,6 +154,14 @@ class FilesController {
     ]).toArray();
 
     res.status(200).json(files.map(formatFile));
+  }
+
+  static async putPublish(req, res) {
+    await setPublic(req, res, true);
+  }
+
+  static async putUnpublish(req, res) {
+    await setPublic(req, res, false);
   }
 }
 
