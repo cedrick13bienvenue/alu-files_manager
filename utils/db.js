@@ -15,7 +15,7 @@ class DBClient {
     const database = process.env.DB_DATABASE || 'files_manager';
 
     this.client = new MongoClient(`mongodb://${host}:${port}`, { useUnifiedTopology: true });
-    this.client.connect()
+    this.ready = this.client.connect()
       .then(() => {
         this.db = this.client.db(database);
       })
