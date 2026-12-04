@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import mime from 'mime-types';
 import dbClient, { toObjectId } from '../utils/db';
 import getUserFromToken from '../utils/auth';
 
@@ -162,6 +163,39 @@ class FilesController {
 
   static async putUnpublish(req, res) {
     await setPublic(req, res, false);
+  }
+
+  static async getFile(req, res) {
+    const fileId = toObjectId(req.params.id);
+    const file = fileId ? await dbClient.filesCollection().findOne({ _id: fileId }) : null;
+    if (!file) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+
+    if (!file.isPublic) {
+      const user = await getUserFromToken(req);
+      if (!user || user._id.toString() !== file.userId.toString()) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
+    }
+
+    if (file.type === 'folder') {
+      res.status(400).json({ error: "A folder doesn't have content" });
+      return;
+    }
+
+    let content;
+    try {
+      content = await fs.readFile(file.localPath);
+    } catch (err) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+
+    res.setHeader('Content-Type', mime.contentType(file.name) || 'application/octet-stream');
+    res.status(200).send(content);
   }
 }
 
