@@ -138,21 +138,19 @@ class FilesController {
       return;
     }
 
-    const { parentId, page } = req.query;
+    const { parentId = '0', page } = req.query;
     const pageNumber = Math.max(Number.parseInt(page, 10) || 0, 0);
     const match = { userId: user._id };
 
-    if (parentId !== undefined) {
-      if (isRoot(parentId)) {
-        match.parentId = { $in: [0, '0'] };
-      } else {
-        const parentObjectId = toObjectId(parentId);
-        if (!parentObjectId) {
-          res.status(200).json([]);
-          return;
-        }
-        match.parentId = parentObjectId;
+    if (isRoot(parentId)) {
+      match.parentId = { $in: [0, '0'] };
+    } else {
+      const parentObjectId = toObjectId(parentId);
+      if (!parentObjectId) {
+        res.status(200).json([]);
+        return;
       }
+      match.parentId = parentObjectId;
     }
 
     const files = await dbClient.filesCollection().aggregate([
