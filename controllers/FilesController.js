@@ -155,7 +155,7 @@ class FilesController {
 
     const files = await dbClient.filesCollection().aggregate([
       { $match: match },
-      { $sort: { _id: 1 } },
+      { $sort: { _id: -1 } },
       { $skip: pageNumber * PAGE_SIZE },
       { $limit: PAGE_SIZE },
     ]).toArray();
